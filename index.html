@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>İBO2 — İlk Demo</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101a18;font-family:system-ui,-apple-system,sans-serif;touch-action:none}
+  #game{display:block;width:100%;height:100%}
+  #hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;color:#fff;text-shadow:0 2px 4px #000}
+  .panel{background:#101814cc;border:1px solid #a9b89a66;border-radius:12px;padding:9px 12px;font-size:13px;backdrop-filter:blur(6px)}
+  #bars{min-width:155px} .bar{height:8px;background:#333;border-radius:8px;overflow:hidden;margin-top:5px}.fill{height:100%;width:100%}#hp{background:#d94b43}#xp{background:#e2bb43;width:0%}
+  #hint{position:fixed;top:92px;left:50%;transform:translateX(-50%);color:#fff;background:#17221ddd;border-radius:10px;padding:7px 11px;font-size:12px;white-space:nowrap;text-align:center}
+  #controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 22px;pointer-events:none}
+  #stick{width:116px;height:116px;border-radius:50%;background:#dce7dc22;border:2px solid #ffffff66;position:relative;pointer-events:auto}
+  #nub{position:absolute;width:48px;height:48px;border-radius:50%;background:#e7f0e0aa;border:2px solid #fff;left:32px;top:32px}
+  #attack{width:82px;height:82px;border-radius:50%;background:#a33a2ddd;border:2px solid #ffd5a0;color:#fff;font-weight:800;font-size:15px;pointer-events:auto;box-shadow:0 4px 12px #0008}
+  #toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:#101814e8;color:#fff;padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+  #footer{position:fixed;bottom:4px;left:0;right:0;text-align:center;color:#ffffff9c;font-size:10px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="panel" id="bars"><b>İBO2</b> · <span id="level">Seviye 1</span><div class="bar"><div class="fill" id="hp"></div></div><div class="bar"><div class="fill" id="xp"></div></div></div>
+ <div class="panel">Can: <span id="health">100</span>/100<br>EXP: <span id="exp">0</span>/100</div>
+</div>
+<div id="hint">Köy meydanı · Hareket et, yaratıklara yaklaş ve saldır</div>
+<div id="controls"><div id="stick"><div id="nub"></div></div><button id="attack">SALDIR</button></div>
+<div id="toast"></div><div id="footer">İlk oynanabilir prototip · İnternet bağlantısı gerekir</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+ const canvas=document.getElementById('game');
+ if(!window.THREE){document.getElementById('hint').textContent='3D kütüphane yüklenemedi. İnternet bağlantını kontrol et.';return;}
+ const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bc3c0); scene.fog=new THREE.Fog(0x9bc3c0,24,65);
+ const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100); camera.position.set(0,10,13); camera.lookAt(0,0,0);
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight);
+ scene.add(new THREE.HemisphereLight(0xe8f4ff,0x596044,2));
+ const sun=new THREE.DirectionalLight(0xffe2b5,2);sun.position.set(-5,12,7);scene.add(sun);
+ const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.9});
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(90,90),mat(0x58794b));ground.rotation.x=-Math.PI/2;scene.add(ground);
+ // village path
+ const path=new THREE.Mesh(new THREE.PlaneGeometry(7,55),mat(0x9b8968));path.rotation.x=-Math.PI/2;path.position.y=.02;scene.add(path);
+ const path2=new THREE.Mesh(new THREE.PlaneGeometry(38,6),mat(0x9b8968));path2.rotation.x=-Math.PI/2;path2.position.y=.025;scene.add(path2);
+ function box(x,y,z,sx,sy,sz,color){let m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));m.position.set(x,y,z);scene.add(m);return m}
+ function tree(x,z){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,1.2,7),mat(0x65452b));trunk.position.set(x,.6,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.ConeGeometry(.9,2.1,7),mat(0x315b38));crown.position.set(x,2,z);scene.add(crown)}
+ for(let i=0;i<30;i++){let x=(Math.random()-.5)*48,z=(Math.random()-.5)*48;if(Math.abs(x)>5||Math.abs(z)>6)tree(x,z)}
+ // simple village buildings
+ function house(x,z,c){box(x,1.1,z,3.3,2.2,2.8,c);let roof=new THREE.Mesh(new THREE.ConeGeometry(2.5,1.7,4),mat(0x714638));roof.rotation.y=Math.PI/4;roof.position.set(x,3,z);scene.add(roof);box(x,0.65,z-1.43,.75,1.3,.08,0x493323)}
+ house(-8,-5,0xb99a70);house(8,-7,0x9d8064);house(-10,7,0xc3a57a);
+ // stones and player
+ const player=new THREE.Group();scene.add(player);
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,1.05,8),mat(0x315a91));body.position.y=.95;player.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.29,12,10),mat(0xe4b58c));head.position.y=1.67;player.add(head);
+ const sword=box(0,0,0,.12,.95,.12,0xcbd4dc);sword.position.set(.52,1.05,0);player.add(sword);
+ player.position.set(0,0,2);
+ const mobs=[];
+ function mob(x,z){const g=new THREE.Group();scene.add(g);let b=new THREE.Mesh(new THREE.SphereGeometry(.62,12,10),mat(0x8d4e42));b.position.y=.62;g.add(b);let e=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),mat(0xffdf8a));e.position.set(0,.82,.5);g.add(e);g.position.set(x,0,z);mobs.push({g,hp:3,alive:true});}
+ mob(3,-4);mob(-4,-8);mob(5,7);mob(-7,2);mob(10,3);
+ let xp=0,level=1,hp=100,dir={x:0,z:0},last=performance.now(),attackUntil=0;
+ const $=id=>document.getElementById(id);
+ function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.opacity=0,1300)}
+ function updateHud(){$('level').textContent='Seviye '+level;$('health').textContent=hp;$('exp').textContent=xp;$('xp').style.width=(xp)+'%'}
+ function attack(){let target=null,best=2.7;for(const m of mobs){if(!m.alive)continue;let d=player.position.distanceTo(m.g.position);if(d<best){best=d;target=m}}if(!target){toast('Yakında yaratık yok!');return}target.hp--;attackUntil=performance.now()+220;target.g.scale.setScalar(1.18);setTimeout(()=>target.g.scale.setScalar(1),130);if(target.hp<=0){target.alive=false;scene.remove(target.g);xp+=35;if(xp>=100){xp-=100;level=Math.min(99,level+1);toast('Seviye atladın! Seviye '+level)}else toast('Yaratık yenildi · +35 EXP')}else toast('Vurdun! Kalan can: '+target.hp);updateHud()}
+ $('attack').addEventListener('pointerdown',e=>{e.preventDefault();attack()});
+ const stick=$('stick'),nub=$('nub');let active=false,cx=0,cy=0;
+ function setStick(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=38;if(len>max){dx=dx/len*max;dy=dy/len*max}nub.style.transform=`translate(${dx}px,${dy}px)`;dir.x=dx/max;dir.z=dy/max}
+ stick.addEventListener('pointerdown',e=>{active=true;stick.setPointerCapture(e.pointerId);setStick(e)});
+ stick.addEventListener('pointermove',e=>{if(active)setStick(e)});
+ function reset(){active=false;dir={x:0,z:0};nub.style.transform='translate(0,0)'}
+ stick.addEventListener('pointerup',reset);stick.addEventListener('pointercancel',reset);
+ function loop(t){let dt=Math.min((t-last)/1000,.04);last=t;player.position.x+=dir.x*5*dt;player.position.z+=dir.z*5*dt;player.position.x=Math.max(-18,Math.min(18,player.position.x));player.position.z=Math.max(-18,Math.min(18,player.position.z));if(Math.abs(dir.x)+Math.abs(dir.z)>.1)player.rotation.y=Math.atan2(dir.x,dir.z);
+ camera.position.x=player.position.x*.35;camera.position.z=player.position.z+12;camera.lookAt(player.position.x,0,player.position.z);
+ renderer.render(scene,camera);requestAnimationFrame(loop)}
+ requestAnimationFrame(loop);
+ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+ updateHud();
+})();
+</script>
+</body></html>
